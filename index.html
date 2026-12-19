@@ -996,6 +996,57 @@
             Ajustes manuais nos botijões alteram a soma da Regra de Ouro. Água e massa de milho têm controle independente.
           </p>
         </div>
+
+        <div class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <h3 class="text-sm font-extrabold text-navy-900">Cargas de gás (custo por carga)</h3>
+          <p class="mt-0.5 text-xs text-slate-500">Lance cada carga que chegar, com o preço da nota e o frete. As vendas a partir dessa data usam o custo dela no lucro. A carga não entra nas despesas. Lançar aqui não mexe no estoque.</p>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div class="col-span-2 sm:col-span-1">
+              <span class="mb-1 block text-[10px] font-bold uppercase text-slate-400">Chegou em</span>
+              <div class="relative inline-block" x-data="ptCal()" x-modelable="value" x-model="loadForm.date" @keydown.escape.window="open = false" @scroll.window.passive="if (open && Math.abs(window.scrollY - sy) > 60) open = false" @resize.window="open = false">
+                <button type="button" @click="toggle($el)" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-navy-900 inline-flex items-center gap-2"><span aria-hidden="true">&#128197;</span><span x-text="label()"></span></button>
+                <template x-teleport="body"><div x-show="open" x-transition.opacity :style="pos" @click.outside="if (!btn || !btn.contains($event.target)) open = false" class="fixed z-[150] w-72 rounded-2xl border border-slate-200 bg-white p-3 text-navy-900 shadow-xl">
+                  <div class="mb-2 flex items-center justify-between">
+                    <button type="button" @click="prev()" class="grid h-9 w-9 place-items-center rounded-lg text-lg font-black hover:bg-slate-100" aria-label="Mês anterior">&lsaquo;</button>
+                    <span class="text-sm font-extrabold" x-text="title()"></span>
+                    <button type="button" @click="next()" :disabled="!canNext()" class="grid h-9 w-9 place-items-center rounded-lg text-lg font-black hover:bg-slate-100 disabled:opacity-30" aria-label="Próximo mês">&rsaquo;</button>
+                  </div>
+                  <div class="grid grid-cols-7 text-center text-[10px] font-bold uppercase text-slate-400">
+                    <template x-for="w in semana" :key="w"><span class="py-1" x-text="w"></span></template>
+                  </div>
+                  <div class="grid grid-cols-7 gap-1 text-center">
+                    <template x-for="c in grid()" :key="c.id">
+                      <button type="button" x-show="c.k" @click="pick(c.k)" :disabled="c.off"
+                              :class="c.k === value ? 'bg-tealbrand-500 text-white' : (c.k === hoje() ? 'border border-tealbrand-500 text-tealbrand-600' : 'hover:bg-slate-100')"
+                              class="h-9 rounded-lg text-sm font-bold disabled:cursor-not-allowed disabled:opacity-25" x-text="c.d"></button>
+                    </template>
+                  </div>
+                  <button type="button" @click="pick(hoje())" class="mt-2 w-full rounded-lg bg-slate-100 py-2 text-xs font-extrabold hover:bg-slate-200">Hoje</button>
+                </div></template>
+              </div>
+            </div>
+            <label class="block"><span class="mb-1 block text-[10px] font-bold uppercase text-slate-400">Botijões</span>
+              <input type="text" inputmode="numeric" x-model="loadForm.qty" placeholder="Ex.: 150" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-navy-900"></label>
+            <label class="block"><span class="mb-1 block text-[10px] font-bold uppercase text-slate-400">Gás na nota (R$/un.)</span>
+              <input type="text" inputmode="decimal" x-model="loadForm.gasPrice" placeholder="Ex.: 79,98" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-navy-900"></label>
+            <label class="block"><span class="mb-1 block text-[10px] font-bold uppercase text-slate-400">Frete (R$/un.)</span>
+              <input type="text" inputmode="decimal" x-model="loadForm.freight" placeholder="Ex.: 14" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-semibold text-navy-900"></label>
+            <div class="flex items-end"><button type="button" @click="addGasLoad()" class="w-full rounded-xl bg-tealbrand-500 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-tealbrand-600">Lançar carga</button></div>
+          </div>
+          <p class="mt-2 text-[11px] text-slate-500">Custo de hoje por botijão: <strong x-text="money(gasCostOn(todayKey()))"></strong>. Antes da primeira carga lançada vale o custo padrão de <span x-text="money(config.gasCost)"></span>.</p>
+          <p x-show="gasLoads.length === 0" class="mt-2 text-xs text-slate-400">Nenhuma carga lançada.</p>
+          <div x-show="gasLoads.length > 0" class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-100">
+            <template x-for="l in gasLoadsSorted" :key="l.id">
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <div>
+                  <p class="font-bold text-navy-900"><span x-text="formatShortDate(l.date)"></span> · <span x-text="l.qty"></span> botijões</p>
+                  <p class="text-[11px] text-slate-500">Gás <span x-text="money(l.gasPrice)"></span> + frete <span x-text="money(l.freight)"></span> = <strong x-text="money(l.cost)"></strong> por botijão · total <span x-text="money(l.cost * l.qty)"></span></p>
+                </div>
+                <button type="button" @click="deleteGasLoad(l)" class="rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600 hover:bg-red-600 hover:text-white">Excluir</button>
+              </div>
+            </template>
+          </div>
+        </div>
       </section>
 
       <!-- ====================================================== -->
@@ -1716,13 +1767,13 @@
 
         <p class="mt-3 flex items-center gap-1.5 text-[10px] text-slate-400">
           <i data-lucide="info" class="h-3.5 w-3.5"></i>
-          Lucro por gás: cidade <span x-text="money(120 - config.gasCost)"></span> · retirada <span x-text="money(115 - config.gasCost)"></span> · interior <span x-text="money(125 - config.gasCost)"></span>, menos <span x-text="money(config.giftCost)"></span> da massa de milho. Água: R$ 3,25. Ao voltar da entrega, marque o pedido como Entregue para o vazio voltar ao estoque.
+          Lucro por gás hoje: cidade <span x-text="money(120 - gasCostOn(todayKey()))"></span> · retirada <span x-text="money(115 - gasCostOn(todayKey()))"></span> · interior <span x-text="money(125 - gasCostOn(todayKey()))"></span>, menos <span x-text="money(config.giftCost)"></span> da massa de milho. Água: a compra entra nas despesas. Ao voltar da entrega, marque o pedido como Entregue para o vazio voltar ao estoque.
         </p>
         <label class="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
-          Custo do botijão com frete (R$):
+          Custo padrão do botijão com frete (R$):
           <input type="number" min="1" step="0.01" x-model.number="config.gasCost"
                  class="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm font-black text-navy-900 focus:border-tealbrand-500">
-          <span class="font-normal text-slate-400">Mude aqui quando a distribuidora reajustar. Vale para as próximas vendas.</span>
+          <span class="font-normal text-slate-400">Vale só antes da primeira carga lançada. Preço novo da distribuidora: lance a carga na aba Estoque.</span>
         </label>
         <label class="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
           Custo da massa de milho (R$):
@@ -2450,6 +2501,8 @@
         },
         sales: [],
         expenses: [],
+        gasLoads: [],
+        loadForm: { date: '', qty: '', gasPrice: '', freight: '14' },
         finMonth: 'tudo',
         finFrom: '',
         finTo: '',
@@ -2772,7 +2825,8 @@
             client: { ...this.client },
             cart: this.cart.map(item => ({ ...item })),
             payment: this.payment,
-            expenses: this.expenses.map(e => ({ ...e }))
+            expenses: this.expenses.map(e => ({ ...e })),
+            gasLoads: this.gasLoads.map(l => ({ ...l }))
           };
         },
 
@@ -2832,6 +2886,10 @@
             if (Array.isArray(saved.sales)) {
               this.sales = saved.sales.filter(sale => sale && sale.id && sale.createdAt);
             }
+
+            this.gasLoads = Array.isArray(saved.gasLoads)
+              ? saved.gasLoads.filter(l => l && l.id && /^\d{4}-\d{2}-\d{2}$/.test(l.date || '') && Number(l.cost) > 0)
+              : [];
 
             if (Array.isArray(saved.expenses)) {
               this.expenses = saved.expenses.filter(e => e && e.id && e.date && Number(e.value) > 0);
@@ -3764,7 +3822,7 @@
         get cartProfit() {
           // Gás: preço menos o custo do botijão com frete (config.gasCost). Água: margem fixa.
           const margins = this.cart.reduce((total, item) => {
-            const margin = item.category === 'gas' ? item.price - this.config.gasCost : (item.margin || 0);
+            const margin = item.category === 'gas' ? item.price - this.gasCostOn(this.orderDate || this.todayKey()) : (item.margin || 0);
             return total + margin * item.qty;
           }, 0);
           return margins - ((this.cartGasQty - this.cartPaiQty) * this.config.giftCost) - this.cartDiscount;
@@ -3952,8 +4010,47 @@
           }, 0);
         },
 
+        // Custo do botijão (gás + frete) da carga que valia naquele dia.
+        gasCostOn(dayKey) {
+          const key = String(dayKey || '').slice(0, 10);
+          let cost = Number(this.config.gasCost) || 0;
+          this.gasLoadsSorted.slice().reverse().forEach(l => { if (l.date <= key) cost = Number(l.cost); });
+          return cost;
+        },
+
+        get gasLoadsSorted() {
+          return this.gasLoads.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+        },
+
+        addGasLoad() {
+          const num = raw => { const t = String(raw || '').trim(); return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); };
+          const qty = Math.floor(num(this.loadForm.qty));
+          const gasPrice = num(this.loadForm.gasPrice);
+          const freight = num(this.loadForm.freight || 0);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(this.loadForm.date || '')) { this.notify('Escolha o dia em que a carga chegou.', 'error'); return; }
+          if (!(qty > 0)) { this.notify('Digite quantos botijões chegaram.', 'error'); return; }
+          if (!(gasPrice > 0) || !Number.isFinite(freight) || freight < 0) { this.notify('Digite o preço do gás na nota e o frete (ex.: 79,98 e 14).', 'error'); return; }
+          const cost = Math.round((gasPrice + freight) * 100) / 100;
+          this.gasLoads.push({ id: 'c' + Date.now(), date: this.loadForm.date, qty, gasPrice, freight, cost });
+          this.loadForm = { date: '', qty: '', gasPrice: '', freight: String(freight).replace('.', ',') };
+          this.notify('Carga lançada: ' + this.money(cost) + ' por botijão.');
+        },
+
+        deleteGasLoad(load) {
+          if (!window.confirm('Excluir a carga de ' + this.formatShortDate(load.date) + ' (' + load.qty + ' botijões)?')) return;
+          this.gasLoads = this.gasLoads.filter(l => l.id !== load.id);
+        },
+
+        // Custo de gás que ficou no lucro guardado da venda (R$ 99,30 nas vendas antigas).
+        saleGasAdjust(sale) {
+          const qty = Number(sale && sale.gasQty) || 0;
+          if (!qty) return 0;
+          const used = Number.isFinite(Number(sale.gasCostUsed)) && sale.gasCostUsed !== undefined ? Number(sale.gasCostUsed) : 99.30;
+          return qty * (used - this.gasCostOn(this.dateKey(sale.createdAt)));
+        },
+
         saleProfit(sale) {
-          return Number(sale && sale.profit || 0) + this.saleWaterCost(sale);
+          return Number(sale && sale.profit || 0) + this.saleWaterCost(sale) + this.saleGasAdjust(sale);
         },
         get expenseCategories() {
           return ['Gasolina', 'Aluguel', 'Energia', 'Internet e telefone', 'Prêmio do sorteio', 'Manutenção da moto', 'Compra de cascos', 'Outros'];
@@ -4032,7 +4129,7 @@
           const discounts = sum(sales, s => s.discount);
           const gas = sum(sales, s => s.gasQty);
           const water = sum(sales, s => s.waterQty);
-          const gasCost = gas * Number(this.config.gasCost || 0);
+          const gasCost = sum(sales, s => (Number(s.gasQty) || 0) * this.gasCostOn(this.dateKey(s.createdAt)));
           const giftCost = sum(sales, s => (Number(s.giftQty) || 0) * Number(this.config.giftCost || 0));
           const waterCost = 0; // A água entra pelas despesas (compra), não pelo custo de cada venda.
           const driver = this.driverCost(fromKey, toKey);
@@ -4690,6 +4787,7 @@
             discount: this.cartDiscount,
             total: this.cartTotal,
             profit: this.cartProfit,
+            gasCostUsed: this.gasCostOn(this.orderDate || this.todayKey()),
             gift: giftQty > 0,
             status: needsDeliverer && !backdated ? 'rota' : 'entregue',
             ...(backdated ? { backdated: true, deliveredAt: createdAt } : {})
