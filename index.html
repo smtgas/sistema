@@ -2216,6 +2216,8 @@
       const CLOUD_KEY = 'sb_publishable_Q4tAHmvnPsCVWziW6FW1yQ_5hPXTZcl';
       let cloudMode = false;
       let cloudRev = null;
+      // Último conteúdo gravado na nuvem (sem o rascunho do PDV), para não gravar à toa.
+      let cloudLastJson = null;
       let sb = null;
       let fileWriteChain = Promise.resolve();
       const DATA_FILE = 'dados-sao-miguel-gas.json';
@@ -2819,6 +2821,75 @@
           window.location.reload();
         },
 
+        // Na nuvem vai só o que é do negócio. O rascunho do PDV (cliente, carrinho, pagamento)
+        // fica só neste aparelho, para duas telas abertas não brigarem pelo mesmo formulário.
+        cloudBusinessPayload(payload) {
+          const copy = { ...payload };
+          delete copy.client;
+          delete copy.cart;
+          delete copy.payment;
+          delete copy.draftDate;
+          return copy;
+        },
+
+        cloudBusinessJson(payload) {
+          const copy = this.cloudBusinessPayload(payload);
+          delete copy.savedAt;
+          return JSON.stringify(copy);
+        },
+
+        takeDraft() {
+          return {
+            client: { ...this.client },
+            cart: this.cart.map(item => ({ ...item })),
+            payment: this.payment
+          };
+        },
+
+        putDraft(draft) {
+          if (!draft) return;
+          this.client = { ...draft.client };
+          this.cart = draft.cart;
+          this.payment = draft.payment;
+        },
+
+        localDraft() {
+          try {
+            const saved = JSON.parse(window.localStorage.getItem(storageKey) || 'null');
+            if (!saved || saved.draftDate !== this.todayKey() || !saved.client) return null;
+            const cart = Array.isArray(saved.cart) ? saved.cart
+              .filter(item => item && this.products.some(product => product.id === item.id) && Number(item.qty) > 0)
+              .map(item => ({ ...this.products.find(product => product.id === item.id), qty: Math.max(1, Math.floor(Number(item.qty))) })) : [];
+            return {
+              client: { nome: String(saved.client.nome || ''), telefone: String(saved.client.telefone || ''), endereco: String(saved.client.endereco || '') },
+              cart,
+              payment: this.paymentMethods.some(method => method.id === saved.payment) ? saved.payment : this.payment
+            };
+          } catch (error) {
+            return null;
+          }
+        },
+
+        // Ao voltar para a tela: se outro aparelho gravou algo, traz os números novos.
+        async refreshCloud() {
+          if (!cloudMode || serverConflict || pendingSavePayload) return;
+          try {
+            await fileWriteChain;
+            const row = await this.fetchCloudData();
+            if (!row || Number(row.rev) === cloudRev) return;
+            const draft = this.takeDraft();
+            this.storageReady = false;
+            this.applySavedState(this.cloudBusinessPayload(row.data));
+            cloudRev = Number(row.rev);
+            cloudLastJson = this.cloudBusinessJson(row.data);
+            this.putDraft(draft);
+            this.storageReady = true;
+            this.writeLocalStorageOnly(this.buildStoragePayload());
+          } catch (error) {
+            // Sem internet agora: tenta de novo na próxima vez.
+          }
+        },
+
         async fetchCloudData() {
           const { data, error } = await sb.from('dados_sistema').select('data, rev').eq('id', 1).maybeSingle();
           if (error) throw error;
@@ -2836,13 +2907,21 @@
               return;
             }
             const row = await this.fetchCloudData();
+            const draft = this.localDraft();
             this.storageReady = false;
             if (row) {
               if (!row.data || row.data.version !== storageVersion) throw new Error('dados inválidos');
-              this.applySavedState(row.data);
+              this.applySavedState(this.cloudBusinessPayload(row.data));
               cloudRev = Number(row.rev);
+              cloudLastJson = this.cloudBusinessJson(row.data);
             } else {
               cloudRev = 0;
+            }
+            this.putDraft(draft);
+            if (!cloudMode) {
+              const refresh = () => { if (document.visibilityState === 'visible') this.refreshCloud(); };
+              document.addEventListener('visibilitychange', refresh);
+              window.addEventListener('focus', refresh);
             }
             cloudMode = true;
             this.folder.name = 'nuvem (online)';
@@ -2919,10 +2998,13 @@
 
         writeDataFile(payload) {
           if (cloudMode) {
+            const novo = this.cloudBusinessPayload(payload);
+            const novoJson = this.cloudBusinessJson(payload);
             fileWriteChain = fileWriteChain.then(async () => {
               if (serverConflict) return;
+              if (novoJson === cloudLastJson) return; // só mudou o rascunho do PDV
               try {
-                const { data, error } = await sb.rpc('salvar_dados', { base_rev: cloudRev, novo: payload });
+                const { data, error } = await sb.rpc('salvar_dados', { base_rev: cloudRev, novo });
                 if (error) throw error;
                 if (!data || !data.ok) {
                   if (data && data.reason === 'dados-mudaram') {
@@ -2932,6 +3014,7 @@
                   throw new Error(data && data.reason || 'falha');
                 }
                 cloudRev = Number(data.rev);
+                cloudLastJson = novoJson;
                 this.folder.lastSavedAt = new Date();
                 this.folder.status = 'connected';
                 this.folder.error = '';
@@ -3011,13 +3094,16 @@
           if (cloudMode) {
             try {
               const row = await this.fetchCloudData();
+              const draft = this.takeDraft();
               clearTimeout(localSaveTimer);
               pendingSavePayload = null;
               this.storageReady = false;
               if (row) {
-                this.applySavedState(row.data);
+                this.applySavedState(this.cloudBusinessPayload(row.data));
                 cloudRev = Number(row.rev);
+                cloudLastJson = this.cloudBusinessJson(row.data);
               }
+              this.putDraft(draft);
               this.storageReady = true;
               this.writeLocalStorageOnly(this.buildStoragePayload());
               serverConflict = false;
