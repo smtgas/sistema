@@ -1647,7 +1647,7 @@
                     </td>
                     <td class="px-5 py-4 text-right">
                       <p class="text-sm font-black text-navy-900" :class="sale.status === 'cancelado' ? 'line-through opacity-50' : ''" x-text="money(sale.total)"></p>
-                      <p class="mt-0.5 text-[9px] text-tealbrand-600">Lucro <span x-text="money(sale.profit)"></span></p>
+                      <p class="mt-0.5 text-[9px] text-tealbrand-600">Lucro <span x-text="money(saleProfit(sale))"></span></p>
                       <div class="mt-1.5 flex justify-end gap-1">
                         <button type="button" x-show="sale.status === 'rota'" @click="markDelivered(sale)"
                                 class="rounded-md bg-tealbrand-500 px-2 py-1 text-[9px] font-extrabold text-white hover:bg-tealbrand-600">Entregue</button>
@@ -1694,7 +1694,7 @@
                             x-text="sale.status === 'rota' ? 'Em rota' : sale.status === 'cancelado' ? 'Cancelado' : 'Entregue'"></span>
                   </div>
                   <div class="mt-2 flex items-center justify-between gap-2">
-                    <p class="text-[9px] font-bold text-tealbrand-600">Lucro estimado: <span x-text="money(sale.profit)"></span></p>
+                    <p class="text-[9px] font-bold text-tealbrand-600">Lucro estimado: <span x-text="money(saleProfit(sale))"></span></p>
                     <div class="flex justify-end gap-1">
                         <button type="button" x-show="sale.status === 'rota'" @click="markDelivered(sale)"
                                 class="rounded-md bg-tealbrand-500 px-2 py-1 text-[9px] font-extrabold text-white hover:bg-tealbrand-600">Entregue</button>
@@ -1941,7 +1941,7 @@
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
             <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">Lucro das vendas</p>
             <p class="mt-2 text-3xl font-black tracking-tight text-tealbrand-600" x-text="money(fin.grossProfit)"></p>
-            <p class="mt-2 text-[11px] text-slate-500">Já descontado o custo do gás, o brinde e os descontos dos selos</p>
+            <p class="mt-2 text-[11px] text-slate-500">Já descontado o custo do gás, o brinde e os descontos dos selos. A compra de água entra nas despesas.</p>
           </div>
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
             <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">Despesas</p>
@@ -2002,7 +2002,6 @@
               <tbody class="divide-y divide-slate-100">
                 <tr><td class="py-2 text-slate-600">Faturamento</td><td class="py-2 text-right font-bold text-navy-900" x-text="money(fin.revenue)"></td></tr>
                 <tr><td class="py-2 text-slate-600">(−) Custo do gás vendido</td><td class="py-2 text-right font-bold text-red-600" x-text="'− ' + money(fin.gasCost)"></td></tr>
-                <tr><td class="py-2 text-slate-600">(−) Custo da água vendida</td><td class="py-2 text-right font-bold text-red-600" x-text="'− ' + money(fin.waterCost)"></td></tr>
                 <tr><td class="py-2 text-slate-600">(−) Descontos dos selos</td><td class="py-2 text-right font-bold text-red-600" x-text="'− ' + money(fin.discounts)"></td></tr>
                 <tr><td class="py-2 font-extrabold text-navy-900">= Lucro das vendas</td><td class="py-2 text-right font-black text-tealbrand-600" x-text="money(fin.grossProfit)"></td></tr>
                 <tr><td class="py-2 text-slate-600">(−) Entregador: fixo proporcional</td><td class="py-2 text-right font-bold text-red-600" x-text="'− ' + money(fin.driverFixed)"></td></tr>
@@ -3906,7 +3905,7 @@
         },
 
         get cashProfit() {
-          return this.activeCashSales.reduce((total, sale) => total + Number(sale.profit || 0), 0);
+          return this.activeCashSales.reduce((total, sale) => total + this.saleProfit(sale), 0);
         },
 
         // Pedidos "em rota" de outros dias (lembra de dar baixa).
@@ -3932,7 +3931,7 @@
         },
 
         get profitToday() {
-          return this.activeTodaySales.reduce((total, sale) => total + Number(sale.profit || 0), 0);
+          return this.activeTodaySales.reduce((total, sale) => total + this.saleProfit(sale), 0);
         },
 
         get pendingDeliveries() {
@@ -3940,6 +3939,22 @@
         },
 
         // ---------- Financeiro ----------
+        // Custo da água que ficou guardado no lucro da venda. A água agora entra
+        // pelas despesas (quando o dono compra), então esse custo volta para o lucro.
+        saleWaterCost(sale) {
+          return (sale && sale.items || []).filter(item => item && item.category === 'water').reduce((total, item) => {
+            let cost = Number(item.cost);
+            if (!Number.isFinite(cost)) {
+              const product = this.products.find(p => p.id === item.id);
+              cost = Number(item.price) === 9 ? 5.75 : Number(item.price) - Number(product && product.margin || 0);
+            }
+            return total + Math.max(0, cost) * (Number(item.qty) || 0);
+          }, 0);
+        },
+
+        saleProfit(sale) {
+          return Number(sale && sale.profit || 0) + this.saleWaterCost(sale);
+        },
         get expenseCategories() {
           return ['Gasolina', 'Aluguel', 'Energia', 'Internet e telefone', 'Prêmio do sorteio', 'Manutenção da moto', 'Compra de cascos', 'Outros'];
         },
@@ -4013,13 +4028,13 @@
           const expenses = this.expenses.filter(e => inPeriod(e.date)).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
           const sum = (list, fn) => list.reduce((t, x) => t + (Number(fn(x)) || 0), 0);
           const revenue = sum(sales, s => s.total);
-          const grossProfit = sum(sales, s => s.profit);
+          const grossProfit = sum(sales, s => this.saleProfit(s));
           const discounts = sum(sales, s => s.discount);
           const gas = sum(sales, s => s.gasQty);
           const water = sum(sales, s => s.waterQty);
           const gasCost = gas * Number(this.config.gasCost || 0);
           const giftCost = sum(sales, s => (Number(s.giftQty) || 0) * Number(this.config.giftCost || 0));
-          const waterCost = Math.max(0, revenue - gasCost - giftCost - grossProfit);
+          const waterCost = 0; // A água entra pelas despesas (compra), não pelo custo de cada venda.
           const driver = this.driverCost(fromKey, toKey);
           const cats = {};
           expenses.forEach(e => { cats[e.category] = (cats[e.category] || 0) + Number(e.value || 0); });
@@ -4036,7 +4051,7 @@
               sales.forEach(s => {
                 const k = this.dateKey(s.createdAt);
                 const d = days[k] || (days[k] = { day: k, revenue: 0, profit: 0, gas: 0, orders: 0 });
-                d.revenue += Number(s.total || 0); d.profit += Number(s.profit || 0); d.gas += Number(s.gasQty || 0); d.orders += 1;
+                d.revenue += Number(s.total || 0); d.profit += this.saleProfit(s); d.gas += Number(s.gasQty || 0); d.orders += 1;
               });
               return Object.values(days).sort((a, b) => b.revenue - a.revenue || b.gas - a.gas).slice(0, 5);
             })()
@@ -4660,7 +4675,8 @@
               name: item.name,
               qty: item.qty,
               price: item.price,
-              category: item.category
+              category: item.category,
+              ...(item.category === 'water' ? { cost: Math.round((item.price - (item.margin || 0)) * 100) / 100 } : {})
             })),
             itemsSummary: this.cart.map(item => item.qty + 'x ' + item.name).join(' • '),
             gasQty,
