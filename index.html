@@ -2516,23 +2516,23 @@
             id: 'agua-20l',
             name: 'Água Mineral 20L',
             description: 'Garrafão retornável',
-            price: 9,
+            price: 10,
             category: 'water',
             icon: 'droplets',
             tag: 'Sem comissão',
             tagType: 'neutral',
-            margin: 3.25
+            margin: 4.00
           },
           {
             id: 'agua-retirada',
             name: 'Água Mineral 20L Retirada',
             description: 'Retirada no balcão, sem entregador',
-            price: 9,
+            price: 10,
             category: 'water',
             icon: 'droplets',
             tag: 'Retirada, sem comissão',
             tagType: 'neutral',
-            margin: 3.25
+            margin: 4.00
           }
         ],
 
@@ -2585,7 +2585,7 @@
             title: 'PDV • Produtos',
             tab: 'pdv',
             target: 'catalog-product',
-            body: 'Toque no produto para adicionar:\n\n• Gás Cidade: R$ 120,00\n• Gás Retirada (balcão): R$ 115,00\n• Gás Interior: R$ 125,00\n• Água 20L (entrega): R$ 9,00\n• Água 20L Retirada (balcão): R$ 9,00\n\nÁgua com retirada no balcão não tem comissão e não vai ao entregador. Não misture retirada e entrega no mesmo pedido: faça dois pedidos.\n\nCada botijão leva 1 massa de milho de brinde automática. O “disp.” mostra quanto ainda há no estoque.'
+            body: 'Toque no produto para adicionar:\n\n• Gás Cidade: R$ 120,00\n• Gás Retirada (balcão): R$ 115,00\n• Gás Interior: R$ 125,00\n• Água 20L (entrega): R$ 10,00\n• Água 20L Retirada (balcão): R$ 10,00\n\nÁgua com retirada no balcão não tem comissão e não vai ao entregador. Não misture retirada e entrega no mesmo pedido: faça dois pedidos.\n\nCada botijão leva 1 massa de milho de brinde automática. O “disp.” mostra quanto ainda há no estoque.'
           },
           {
             title: 'PDV • Resumo do pedido',
@@ -4414,7 +4414,7 @@
             lines.push('• Recolher ' + gas + (gas === 1 ? ' botijão vazio' : ' botijões vazios') + ' (sem vazio, não entrega)');
             lines.push('• Entregar a massa de milho de brinde');
           }
-          if (order.waterQty === 0 && this.stock.agua > 0) lines.push('• Perguntar se precisa de água (R$ 9,00)');
+          if (order.waterQty === 0 && this.stock.agua > 0) lines.push('• Perguntar se precisa de água (R$ 10,00)');
           if (order.payment !== 'PIX antecipado') lines.push('• Receber na hora, sem fiado');
 
           return lines.join('\n');
