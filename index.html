@@ -1934,6 +1934,18 @@
           </label>
         </div>
 
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+            <button type="button" @click="finView = 'tudo'"
+                    :class="finView === 'tudo' ? 'bg-navy-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+                    class="rounded-lg px-4 py-2 text-xs font-extrabold transition">Tudo</button>
+            <button type="button" @click="finView = 'gas'"
+                    :class="finView === 'gas' ? 'bg-navy-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+                    class="rounded-lg px-4 py-2 text-xs font-extrabold transition">🔥 Só gás</button>
+          </div>
+          <p x-show="finView === 'gas'" class="text-[11px] font-semibold text-slate-500">Mostrando só o gás: sem as vendas de água e sem a compra de água nas despesas.</p>
+        </div>
+
         <div x-show="finMonth === 'periodo'" class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-soft">
           <span class="text-xs font-bold text-slate-500">De</span>
 <div class="relative inline-block" x-data="ptCal()" x-modelable="value" x-model="finFrom" @keydown.escape.window="open = false" @scroll.window.passive="if (open && Math.abs(window.scrollY - sy) > 60) open = false" @resize.window="open = false">
@@ -1987,12 +1999,12 @@
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
             <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">Faturamento</p>
             <p class="mt-2 text-3xl font-black tracking-tight text-navy-900" x-text="money(fin.revenue)"></p>
-            <p class="mt-2 text-[11px] text-slate-500"><span x-text="fin.gas"></span> gás · <span x-text="fin.water"></span> água · <span x-text="fin.orders"></span> pedido(s)</p>
+            <p class="mt-2 text-[11px] text-slate-500"><span x-text="fin.gas"></span> gás<span x-show="finView !== 'gas'"> · <span x-text="fin.water"></span> água</span> · <span x-text="fin.orders"></span> pedido(s)</p>
           </div>
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
             <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">Lucro das vendas</p>
             <p class="mt-2 text-3xl font-black tracking-tight text-tealbrand-600" x-text="money(fin.grossProfit)"></p>
-            <p class="mt-2 text-[11px] text-slate-500">Já descontado o custo do gás, o brinde e os descontos dos selos. A compra de água entra nas despesas.</p>
+            <p class="mt-2 text-[11px] text-slate-500" x-text="finView === 'gas' ? 'Venda do gás menos o custo da carga, o brinde e os descontos dos selos.' : 'Já descontado o custo do gás, o brinde e os descontos dos selos. A compra de água entra nas despesas.'"></p>
           </div>
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
             <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">Despesas</p>
@@ -2504,6 +2516,7 @@
         gasLoads: [],
         loadForm: { date: '', qty: '', gasPrice: '', freight: '14' },
         finMonth: 'tudo',
+        finView: 'tudo',
         finFrom: '',
         finTo: '',
         expenseForm: { date: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'), category: 'Gasolina', description: '', value: '' },
@@ -4121,14 +4134,18 @@
             toKey = this.finMonth + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
           }
           const inPeriod = key => String(key).slice(0, 10) >= fromKey && String(key).slice(0, 10) <= toKey;
-          const sales = this.sales.filter(sale => sale.status !== 'cancelado' && inPeriod(this.dateKey(sale.createdAt)));
-          const expenses = this.expenses.filter(e => inPeriod(e.date)).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+          // Filtro "Só gás": tira a água das vendas e a compra de água das despesas.
+          const onlyGas = this.finView === 'gas';
+          const isWaterExpense = e => /[áa]gua|gal[ãa]o|gal[õo]es/i.test(String(e.category || '') + ' ' + String(e.description || ''));
+          const waterRevenueOf = s => (s.items || []).filter(i => i && i.category === 'water').reduce((t, i) => t + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+          const sales = this.sales.filter(sale => sale.status !== 'cancelado' && inPeriod(this.dateKey(sale.createdAt)) && (!onlyGas || Number(sale.gasQty || 0) > 0));
+          const expenses = this.expenses.filter(e => inPeriod(e.date) && (!onlyGas || !isWaterExpense(e))).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
           const sum = (list, fn) => list.reduce((t, x) => t + (Number(fn(x)) || 0), 0);
-          const revenue = sum(sales, s => s.total);
-          const grossProfit = sum(sales, s => this.saleProfit(s));
+          const revenue = sum(sales, s => onlyGas ? Number(s.total || 0) - waterRevenueOf(s) : s.total);
+          const grossProfit = sum(sales, s => onlyGas ? this.saleProfit(s) - waterRevenueOf(s) : this.saleProfit(s));
           const discounts = sum(sales, s => s.discount);
           const gas = sum(sales, s => s.gasQty);
-          const water = sum(sales, s => s.waterQty);
+          const water = onlyGas ? 0 : sum(sales, s => s.waterQty);
           const gasCost = sum(sales, s => (Number(s.gasQty) || 0) * this.gasCostOn(this.dateKey(s.createdAt)));
           const giftCost = sum(sales, s => (Number(s.giftQty) || 0) * Number(this.config.giftCost || 0));
           const waterCost = 0; // A água entra pelas despesas (compra), não pelo custo de cada venda.
@@ -4148,7 +4165,8 @@
               sales.forEach(s => {
                 const k = this.dateKey(s.createdAt);
                 const d = days[k] || (days[k] = { day: k, revenue: 0, profit: 0, gas: 0, orders: 0 });
-                d.revenue += Number(s.total || 0); d.profit += this.saleProfit(s); d.gas += Number(s.gasQty || 0); d.orders += 1;
+                const wr = onlyGas ? waterRevenueOf(s) : 0;
+                d.revenue += Number(s.total || 0) - wr; d.profit += this.saleProfit(s) - wr; d.gas += Number(s.gasQty || 0); d.orders += 1;
               });
               return Object.values(days).sort((a, b) => b.revenue - a.revenue || b.gas - a.gas).slice(0, 5);
             })()
