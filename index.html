@@ -2532,7 +2532,7 @@
         expenses: [],
         gasLoads: [],
         loadForm: { date: '', qty: '', gasPrice: '', freight: '14' },
-        finMonth: 'tudo',
+        finMonth: 'ciclo',
         finView: 'tudo',
         finFrom: '',
         finTo: '',
@@ -3683,6 +3683,8 @@
         },
 
         setTab(tab) {
+          // Ao abrir o Financeiro, mostra sempre o mês atual da loja (17 a 16).
+          if (tab === 'financeiro' && this.tab !== 'financeiro') this.finMonth = 'ciclo';
           this.tab = tab;
           this.formError = '';
           this.refreshIcons();
@@ -4100,7 +4102,25 @@
           const names = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
           const list = [...months].filter(Boolean).sort().reverse().map(m => ({ value: m, label: names[Number(m.slice(5, 7)) - 1] + ' de ' + m.slice(0, 4) }));
           const start = this.finStart ? ' (desde ' + this.formatShortDate(this.finStart) + ')' : '';
-          return [{ value: 'tudo', label: 'Desde o início' + start }, { value: 'periodo', label: 'Escolher datas (de / até)' }, ...list];
+          const cur = this.finCycle(0);
+          const prev = this.finCycle(-1);
+          const short = k => k.slice(8, 10) + '/' + k.slice(5, 7);
+          return [
+            { value: 'ciclo', label: 'Mês atual da loja (' + short(cur.from) + ' a ' + short(cur.to) + ')' },
+            { value: 'ciclo-anterior', label: 'Mês anterior da loja (' + short(prev.from) + ' a ' + short(prev.to) + ')' },
+            { value: 'tudo', label: 'Desde o início' + start }, { value: 'periodo', label: 'Escolher datas (de / até)' }, ...list];
+        },
+
+        // Mês da loja: abre no dia 17 e vai até o dia 16 do mês seguinte. shift -1 = mês anterior.
+        finCycle(shift) {
+          const t = this.todayKey();
+          let y = Number(t.slice(0, 4));
+          let m = Number(t.slice(5, 7)) - 1;
+          if (Number(t.slice(8, 10)) < 17) m -= 1;
+          m += Number(shift || 0);
+          const start = new Date(y, m, 17);
+          const end = new Date(y, m + 1, 16);
+          return { from: this.dateKey(start), to: this.dateKey(end) };
         },
 
         // Entregador: fixo proporcional aos dias desde o início das vendas + bônus por dia acima da meta.
@@ -4146,6 +4166,10 @@
             fromKey = this.finFrom || '0000-00-00';
             toKey = this.finTo || this.todayKey();
             if (fromKey > toKey) { const x = fromKey; fromKey = toKey; toKey = x; }
+          } else if (this.finMonth === 'ciclo' || this.finMonth === 'ciclo-anterior') {
+            const c = this.finCycle(this.finMonth === 'ciclo' ? 0 : -1);
+            fromKey = c.from;
+            toKey = c.to;
           } else if (this.finMonth !== 'tudo') {
             const [y, m] = this.finMonth.split('-').map(Number);
             fromKey = this.finMonth + '-01';
