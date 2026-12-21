@@ -2023,6 +2023,81 @@
           </div>
         </div>
 
+        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+            <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">📊 Comparado com o período anterior</p>
+            <template x-if="fin.prev">
+              <div>
+                <p class="mt-1 text-[11px] text-slate-500" x-text="'Período anterior: ' + fin.prev.label + (fin.forecast ? ' (até o mesmo ponto)' : '')"></p>
+                <div class="mt-2 divide-y divide-slate-100">
+                  <template x-for="row in fin.prev.rows" :key="row.name">
+                    <div class="flex items-center justify-between gap-2 py-1.5">
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-navy-900" x-text="row.name"></p>
+                        <p class="text-[11px] text-slate-500" x-text="'antes ' + (row.money ? money(row.before) : row.before) + ' · agora ' + (row.money ? money(row.now) : row.now)"></p>
+                      </div>
+                      <span class="shrink-0 text-xs font-extrabold" :class="row.now > row.before ? 'text-tealbrand-600' : row.now < row.before ? 'text-red-600' : 'text-slate-500'" x-text="finDelta(row.now, row.before, row.money)"></span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+            <p x-show="!fin.prev" class="mt-2 text-xs text-slate-500">Sem período anterior com vendas para comparar (o sistema começou em 17/11) ou "Desde o início" escolhido.</p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+            <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">🔮 Previsão do fechamento</p>
+            <p x-show="fin.forecast && !fin.forecast.ready" class="mt-2 text-xs text-slate-500"
+               x-text="fin.forecast ? 'Com só ' + fin.forecast.elapsed + ' dia(s) de venda a conta ainda erra muito. A previsão aparece a partir do 7º dia do mês (faltam ' + (7 - fin.forecast.elapsed) + ').' : ''"></p>
+            <template x-if="fin.forecast && fin.forecast.ready">
+              <div>
+                <p class="mt-1 text-[11px] text-slate-500" x-text="'No ritmo dos ' + fin.forecast.elapsed + ' dia(s) até hoje. Faltam ' + fin.forecast.left + ' dia(s) para fechar.'"></p>
+                <table class="mt-2 w-full text-sm">
+                  <tbody class="divide-y divide-slate-100">
+                    <tr><td class="py-1.5 text-slate-600">Faturamento</td><td class="py-1.5 text-right font-bold text-navy-900" x-text="money(fin.forecast.revenue)"></td></tr>
+                    <tr x-show="finView !== 'agua'"><td class="py-1.5 text-slate-600">Gás vendido</td><td class="py-1.5 text-right font-bold text-navy-900" x-text="fin.forecast.gas + ' botijões'"></td></tr>
+                    <tr x-show="finView !== 'gas'"><td class="py-1.5 text-slate-600">Água vendida</td><td class="py-1.5 text-right font-bold text-navy-900" x-text="fin.forecast.water + ' galões'"></td></tr>
+                    <tr><td class="py-1.5 font-extrabold text-navy-900">Lucro líquido</td><td class="py-1.5 text-right font-black" :class="fin.forecast.result >= 0 ? 'text-tealbrand-600' : 'text-red-600'" x-text="money(fin.forecast.result)"></td></tr>
+                  </tbody>
+                </table>
+                <p class="mt-2 text-[11px] text-slate-500">É uma estimativa. Despesa nova que você lançar muda a conta.</p>
+              </div>
+            </template>
+            <p x-show="!fin.forecast" class="mt-2 text-xs text-slate-500">A previsão aparece quando o período escolhido é o mês que ainda está correndo.</p>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+            <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">⚖️ Ponto de equilíbrio</p>
+            <template x-if="fin.breakEven">
+              <div>
+                <p class="mt-2 text-2xl font-black text-navy-900" x-text="fin.breakEven.need + ' botijões'"></p>
+                <p class="text-[11px] text-slate-500" x-text="'pagam os ' + money(fin.breakEven.costs) + ' de entregador e despesas do período (lucro médio de ' + money(fin.breakEven.perGas) + ' por botijão).'"></p>
+                <div class="mt-3 h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div class="h-full rounded-full" :class="fin.breakEven.left > 0 ? 'bg-[#FF6B00]' : 'bg-tealbrand-500'"
+                       :style="'width:' + (fin.breakEven.need > 0 ? Math.min(100, Math.round(fin.breakEven.sold / fin.breakEven.need * 100)) : 100) + '%'"></div>
+                </div>
+                <p class="mt-2 text-sm font-extrabold" :class="fin.breakEven.left > 0 ? 'text-[#FF6B00]' : 'text-tealbrand-600'"
+                   x-text="fin.breakEven.left > 0 ? 'Vendidos ' + fin.breakEven.sold + '. Faltam ' + fin.breakEven.left + ' botijões para pagar as contas.' : 'Vendidos ' + fin.breakEven.sold + '. Contas pagas: daqui pra frente é lucro.'"></p>
+              </div>
+            </template>
+            <p x-show="!fin.breakEven" class="mt-2 text-xs text-slate-500">Aparece quando tem venda de gás no período. Não vale para o filtro Só água.</p>
+          </div>
+        </div>
+
+        <div x-show="fin.payments.length > 0" class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">💵 Dinheiro x Pix</p>
+          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <template x-for="p in fin.payments" :key="p.name">
+              <div class="rounded-xl bg-slate-50 p-3">
+                <p class="text-xs font-extrabold text-slate-500" x-text="p.name"></p>
+                <p class="mt-1 text-xl font-black text-navy-900" x-text="money(p.total)"></p>
+                <p class="text-[11px] text-slate-500" x-text="p.orders + ' pedido(s) · ' + (fin.revenue ? Math.round(p.total / fin.revenue * 100) : 0) + '% do faturamento'"></p>
+              </div>
+            </template>
+          </div>
+          <p class="mt-2 text-[11px] text-slate-500">Dinheiro é o que entrou em espécie. Pix é o que deve ter caído no banco. Serve para conferir o caixa.</p>
+        </div>
+
         <div x-show="fin.investTotal > 0 || fin.investAllTime > 0" class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
           <p class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">📦 Investimento em cascos</p>
           <table class="mt-2 w-full text-sm">
@@ -2064,6 +2139,19 @@
               </template>
             </div>
           </div>
+          <div x-show="fin.weakDays.length > 0" class="mt-4 border-t border-slate-100 pt-3">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Os 5 dias mais fracos (sem domingo e sem hoje)</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <template x-for="d in fin.weakDays" :key="'w' + d.day">
+                <button type="button" @click="setCashDay(d.day); setTab('caixa')"
+                        class="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-left text-xs transition hover:border-[#FF6B00]">
+                  <span class="font-black text-navy-900" x-text="finWeekday(d.day) + ' ' + formatShortDate(d.day).slice(0, 5)"></span>
+                  <span class="ml-1 font-bold text-[#FF6B00]" x-text="d.orders ? money(d.revenue) : 'sem venda'"></span>
+                  <span class="ml-1 text-slate-400" x-text="finView === 'agua' || !d.orders ? '' : d.gas + ' gás'"></span>
+                </button>
+              </template>
+            </div>
+          </div>
         </div>
 
         <div x-show="finView !== 'agua'" class="mt-4 rounded-2xl border-2 border-[#FF6B00] bg-orange-50 p-4">
@@ -2096,7 +2184,7 @@
           </div>
 
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
-            <h3 class="text-sm font-extrabold text-navy-900">Lançar despesa</h3>
+            <h3 id="expense-form" class="text-sm font-extrabold text-navy-900" x-text="editingExpenseId ? 'Corrigir despesa' : 'Lançar despesa'"></h3>
             <p class="mt-0.5 text-xs text-slate-500">Gasolina, aluguel, luz, internet, prêmio do sorteio, manutenção da moto...</p>
             <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
 <div class="relative inline-block" x-data="ptCal()" x-modelable="value" x-model="expenseForm.date" @keydown.escape.window="open = false" @scroll.window.passive="if (open && Math.abs(window.scrollY - sy) > 60) open = false" @resize.window="open = false">
@@ -2131,27 +2219,42 @@
                  :class="parseMoneyInput(expenseForm.value) > 0 ? 'text-slate-500' : 'text-red-600'"
                  x-text="parseMoneyInput(expenseForm.value) > 0 ? 'Vai lançar: ' + money(parseMoneyInput(expenseForm.value)) : 'Valor não entendido'"></p>
               <button type="button" @click="addExpense()"
-                      class="rounded-xl bg-tealbrand-500 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-tealbrand-600">Adicionar despesa</button>
+                      class="rounded-xl bg-tealbrand-500 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-tealbrand-600"
+                      x-text="editingExpenseId ? 'Salvar correção' : 'Adicionar despesa'"></button>
+              <button type="button" x-show="editingExpenseId" @click="cancelEditExpense()"
+                      class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-extrabold text-slate-600 transition hover:bg-slate-50 sm:col-span-2">Cancelar correção</button>
             </div>
 
             <h3 class="mt-5 text-sm font-extrabold text-navy-900">Despesas do período</h3>
             <p x-show="fin.expenses.length === 0" class="mt-2 text-xs text-slate-400">Nenhuma despesa lançada neste período.</p>
-            <ul class="mt-2 divide-y divide-slate-100">
-              <template x-for="e in fin.expenses" :key="e.id">
-                <li class="flex items-center justify-between gap-3 py-2">
-                  <div class="min-w-0">
-                    <p class="truncate text-sm font-bold text-navy-900" x-text="e.category + (e.description ? ' · ' + e.description : '')"></p>
-                    <p class="text-[11px] text-slate-400" x-text="formatShortDate(e.date)"></p>
-                  </div>
-                  <div class="flex shrink-0 items-center gap-2">
-                    <span x-show="isInvestmentExpense(e)" class="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500">investimento</span>
-                    <span class="text-sm font-black text-red-600" x-text="money(e.value)"></span>
-                    <button type="button" @click="deleteExpense(e)" title="Excluir"
-                            class="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">×</button>
-                  </div>
-                </li>
-              </template>
-            </ul>
+            <template x-for="g in fin.expenseGroups" :key="'g' + g.name">
+              <div class="mt-3 rounded-xl border border-slate-100">
+                <div class="flex items-center justify-between gap-2 rounded-t-xl bg-slate-50 px-3 py-2">
+                  <p class="text-xs font-extrabold text-navy-900">
+                    <span x-text="g.name"></span>
+                    <span x-show="g.invest" class="ml-1 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-slate-500">investimento</span>
+                  </p>
+                  <p class="text-xs font-black text-red-600" x-text="money(g.total) + (g.items.length > 1 ? ' · ' + g.items.length + ' lançamentos' : '')"></p>
+                </div>
+                <ul class="divide-y divide-slate-100 px-3">
+                  <template x-for="e in g.items" :key="e.id">
+                    <li class="flex items-center justify-between gap-3 py-2" :class="editingExpenseId === e.id ? 'bg-tealbrand-100/50' : ''">
+                      <div class="min-w-0">
+                        <p class="truncate text-sm font-bold text-navy-900" x-text="e.description || e.category"></p>
+                        <p class="text-[11px] text-slate-400" x-text="formatShortDate(e.date)"></p>
+                      </div>
+                      <div class="flex shrink-0 items-center gap-2">
+                        <span class="text-sm font-black text-red-600" x-text="money(e.value)"></span>
+                        <button type="button" @click="editExpense(e)" title="Editar"
+                                class="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-tealbrand-500 hover:bg-tealbrand-100 hover:text-tealbrand-600">✎</button>
+                        <button type="button" @click="deleteExpense(e)" title="Excluir"
+                                class="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">×</button>
+                      </div>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
           </div>
         </div>
       </section>
@@ -2538,6 +2641,7 @@
         loadForm: { date: '', qty: '', gasPrice: '', freight: '14' },
         finMonth: 'ciclo',
         finView: 'tudo',
+        editingExpenseId: '',
         finFrom: '',
         finTo: '',
         expenseForm: { date: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'), category: 'Gasolina', description: '', value: '' },
@@ -4162,7 +4266,106 @@
           return { fixed, bonus: bonusGas * this.gasBonusRate, days, bonusGas };
         },
 
+        // Diferença com seta: ▲ subiu, ▼ caiu.
+        finDelta(now, before, isMoney) {
+          const d = Number(now || 0) - Number(before || 0);
+          if (Math.abs(d) < 0.005) return '= igual';
+          const val = isMoney ? this.money(Math.abs(d)) : String(Math.abs(Math.round(d)));
+          const pct = before ? Math.round(Math.abs(d / before) * 100) : null;
+          return (d > 0 ? '▲ ' : '▼ ') + val + (pct !== null ? ' (' + (d > 0 ? '+' : '−') + pct + '%)' : '');
+        },
+
+        finWeekday(key) {
+          const [y, m, d] = String(key).split('-').map(Number);
+          return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(y, m - 1, d).getDay()];
+        },
+
+        // Soma dias numa data AAAA-MM-DD.
+        finAddDays(key, n) {
+          const [y, m, d] = String(key).split('-').map(Number);
+          return this.dateKey(new Date(y, m - 1, d + n));
+        },
+
+        // Quantos dias de a até b, contando os dois.
+        finDaysBetween(a, b) {
+          const [ay, am, ad] = String(a).split('-').map(Number);
+          const [by, bm, bd] = String(b).split('-').map(Number);
+          return Math.round((new Date(by, bm - 1, bd) - new Date(ay, am - 1, ad)) / 86400000) + 1;
+        },
+
+        // Período anterior para comparar. Se o mês ainda está correndo, compara até o mesmo ponto do anterior.
+        get finPrevRange() {
+          const r = this.finRange;
+          const today = this.todayKey();
+          const short = k => k.slice(8, 10) + '/' + k.slice(5, 7);
+          let from, to;
+          if (this.finMonth === 'tudo') return null;
+          if (this.finMonth === 'ciclo' || this.finMonth === 'ciclo-anterior') {
+            const p = this.finCycle(this.finMonth === 'ciclo' ? -1 : -2);
+            from = p.from; to = p.to;
+          } else if (this.finMonth === 'periodo') {
+            if (r.fromKey === '0000-00-00') return null;
+            const len = this.finDaysBetween(r.fromKey, r.toKey);
+            to = this.finAddDays(r.fromKey, -1);
+            from = this.finAddDays(r.fromKey, -len);
+          } else {
+            const [y, m] = this.finMonth.split('-').map(Number);
+            from = this.dateKey(new Date(y, m - 2, 1));
+            to = this.dateKey(new Date(y, m - 1, 0));
+          }
+          if (this.finMonth !== 'periodo' && r.fromKey <= today && r.toKey > today) {
+            const cut = this.finAddDays(from, this.finDaysBetween(r.fromKey, today) - 1);
+            if (cut < to) to = cut;
+          }
+          if (this.finStart && to < this.finStart) return null;
+          return { from, to, label: short(from) + ' a ' + short(to) };
+        },
+
         get fin() {
+          const r = this.finRange;
+          const base = this.finCalc(r.fromKey, r.toKey);
+          const today = this.todayKey();
+          // Comparação com o período anterior.
+          const pr = this.finPrevRange;
+          base.prev = null;
+          if (pr) {
+            const p = this.finCalc(pr.from, pr.to);
+            const rows = [{ name: 'Faturamento', before: p.revenue, now: base.revenue, money: true }];
+            if (this.finView !== 'agua') rows.push({ name: 'Gás vendido', before: p.gas, now: base.gas, money: false });
+            if (this.finView !== 'gas') rows.push({ name: 'Água vendida', before: p.water, now: base.water, money: false });
+            rows.push({ name: 'Pedidos', before: p.orders, now: base.orders, money: false });
+            rows.push({ name: 'Lucro líquido', before: p.result, now: base.result, money: true });
+            base.prev = { label: pr.label, rows };
+          }
+          // Previsão do fechamento: só quando o período ainda está correndo.
+          const start = this.finStart || today;
+          const effFrom = r.fromKey > start ? r.fromKey : start;
+          base.forecast = null;
+          if (r.toKey !== '9999-12-31' && r.fromKey <= today && r.toKey > today && effFrom <= today) {
+            const elapsed = this.finDaysBetween(effFrom, today);
+            const total = this.finDaysBetween(effFrom, r.toKey);
+            const k = total / elapsed;
+            const fixedPerDay = base.driverDays ? base.driverFixed / base.driverDays : 0;
+            const fixedFull = this.finView === 'agua' ? 0 : fixedPerDay * total;
+            base.forecast = {
+              elapsed, total, left: total - elapsed, fixedFull, ready: elapsed >= 7,
+              revenue: base.revenue * k, gas: Math.round(base.gas * k), water: Math.round(base.water * k),
+              result: (base.grossProfit - base.driverBonus) * k - fixedFull - base.expensesTotal
+            };
+          }
+          // Ponto de equilíbrio: quantos botijões pagam entregador e despesas do período.
+          base.breakEven = null;
+          if (this.finView !== 'agua' && base.gas > 0 && base.grossProfit > 0) {
+            const perGas = base.grossProfit / base.gas;
+            const fixedFull = base.forecast ? base.forecast.fixedFull : base.driverFixed;
+            const costs = fixedFull + base.driverBonus + base.expensesTotal;
+            const need = Math.ceil(costs / perGas);
+            base.breakEven = { perGas, costs, need, sold: base.gas, left: Math.max(0, need - base.gas) };
+          }
+          return base;
+        },
+
+        get finRange() {
           // Período: desde o início, um mês, ou datas escolhidas (de / até).
           let fromKey = '0000-00-00';
           let toKey = '9999-12-31';
@@ -4179,6 +4382,10 @@
             fromKey = this.finMonth + '-01';
             toKey = this.finMonth + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
           }
+          return { fromKey, toKey };
+        },
+
+        finCalc(fromKey, toKey) {
           const inPeriod = key => String(key).slice(0, 10) >= fromKey && String(key).slice(0, 10) <= toKey;
           // Filtro "Só gás": tira a água das vendas e a compra de água das despesas.
           // Filtro "Só água": só a venda de água e só as despesas de água; sem entregador (água não tem comissão).
@@ -4214,6 +4421,49 @@
             expenses, expensesTotal, investTotal, investAllTime, cashResult: result - investTotal,
             byCategory: Object.keys(cats).sort().map(name => ({ name, total: cats[name] })),
             result,
+            // Quanto entrou em cada forma de pagamento (dinheiro na gaveta, Pix no banco).
+            payments: (() => {
+              const pays = {};
+              sales.forEach(s => {
+                const name = String(s.payment || 'Não informado');
+                const v = onlyWater ? waterRevenueOf(s) : onlyGas ? Number(s.total || 0) - waterRevenueOf(s) : Number(s.total || 0);
+                const o = pays[name] || (pays[name] = { name, total: 0, orders: 0 });
+                o.total += v; o.orders += 1;
+              });
+              return Object.values(pays).sort((a, b) => b.total - a.total);
+            })(),
+            // Despesas agrupadas por tipo, com o total de cada um.
+            expenseGroups: (() => {
+              const g = {};
+              expenses.forEach(e => {
+                const o = g[e.category] || (g[e.category] = { name: e.category, total: 0, items: [], invest: this.isInvestmentExpense(e) });
+                o.total += Number(e.value || 0); o.items.push(e);
+              });
+              return Object.values(g).sort((a, b) => b.total - a.total);
+            })(),
+            // Dias mais fracos (sem domingo e sem hoje, que ainda não acabou). Dia sem venda conta como zero.
+            weakDays: (() => {
+              const today = this.todayKey();
+              const start = this.finStart;
+              if (!start) return [];
+              let d = fromKey > start ? fromKey : start;
+              const end = toKey < today ? this.finAddDays(toKey, 1) : today;
+              const byDay = {};
+              sales.forEach(s => {
+                const k = this.dateKey(s.createdAt);
+                const o = byDay[k] || (byDay[k] = { revenue: 0, gas: 0, orders: 0 });
+                o.revenue += onlyWater ? waterRevenueOf(s) : onlyGas ? Number(s.total || 0) - waterRevenueOf(s) : Number(s.total || 0);
+                o.gas += Number(s.gasQty || 0); o.orders += 1;
+              });
+              const list = [];
+              let guard = 0;
+              while (d < end && guard++ < 800) {
+                if (!this.isSunday(d)) list.push(Object.assign({ day: d }, byDay[d] || { revenue: 0, gas: 0, orders: 0 }));
+                d = this.finAddDays(d, 1);
+              }
+              if (list.length < 8) return []; // com poucos dias, os "fracos" seriam os mesmos dos melhores
+              return list.sort((a, b) => a.revenue - b.revenue || a.day.localeCompare(b.day)).slice(0, 5);
+            })(),
             topDays: (() => {
               const days = {};
               sales.forEach(s => {
@@ -4251,19 +4501,45 @@
             return;
           }
           if (!/^\d{4}-\d{2}-\d{2}$/.test(this.expenseForm.date || '')) this.expenseForm.date = this.todayKey();
-          this.expenses.push({
-            id: 'd' + Date.now(),
+          const data = {
             date: this.expenseForm.date,
             category: this.expenseForm.category || 'Outros',
             description: String(this.expenseForm.description || '').trim(),
             value
-          });
+          };
+          if (this.editingExpenseId) {
+            const id = this.editingExpenseId;
+            this.expenses = this.expenses.map(e => e.id === id ? Object.assign({}, e, data) : e);
+            this.editingExpenseId = '';
+            this.notify('Despesa alterada.');
+          } else {
+            this.expenses.push(Object.assign({ id: 'd' + Date.now() }, data));
+            this.notify('Despesa lançada.');
+          }
+          this.expenseForm = { date: this.todayKey(), category: data.category, description: '', value: '' };
+        },
+
+        // Abre a despesa no formulário para corrigir.
+        editExpense(expense) {
+          this.editingExpenseId = expense.id;
+          this.expenseForm = {
+            date: expense.date,
+            category: expense.category,
+            description: expense.description || '',
+            value: String(Number(expense.value || 0)).replace('.', ',')
+          };
+          this.$nextTick(() => { const el = document.getElementById('expense-form'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+        },
+
+        cancelEditExpense() {
+          this.editingExpenseId = '';
           this.expenseForm = { date: this.todayKey(), category: this.expenseForm.category, description: '', value: '' };
-          this.notify('Despesa lançada.');
         },
 
         deleteExpense(expense) {
-          if (!window.confirm('Excluir a despesa ' + expense.category + ' de ' + this.money(expense.value) + '?')) return;
+          const typed = window.prompt('Apagar a despesa ' + expense.category + ' de ' + this.money(expense.value) + ' (' + this.formatShortDate(expense.date) + ')?\n\nPara apagar mesmo, digite APAGAR:');
+          if (String(typed || '').trim().toUpperCase() !== 'APAGAR') { if (typed !== null) this.notify('Despesa não apagada.', 'error'); return; }
+          if (this.editingExpenseId === expense.id) this.cancelEditExpense();
           this.expenses = this.expenses.filter(e => e.id !== expense.id);
         },
 
