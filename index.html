@@ -2717,12 +2717,12 @@
             id: 'agua-retirada',
             name: 'Água Mineral 20L Retirada',
             description: 'Retirada no balcão, sem entregador',
-            price: 10,
+            price: 9,
             category: 'water',
             icon: 'droplets',
             tag: 'Retirada, sem comissão',
             tagType: 'neutral',
-            margin: 4.00
+            margin: 3.00
           }
         ],
 
@@ -2775,7 +2775,7 @@
             title: 'PDV • Produtos',
             tab: 'pdv',
             target: 'catalog-product',
-            body: 'Toque no produto para adicionar:\n\n• Gás Cidade: R$ 120,00\n• Gás Retirada (balcão): R$ 115,00\n• Gás Interior: R$ 125,00\n• Água 20L (entrega): R$ 10,00\n• Água 20L Retirada (balcão): R$ 10,00\n\nÁgua com retirada no balcão não tem comissão e não vai ao entregador. Não misture retirada e entrega no mesmo pedido: faça dois pedidos.\n\nCada botijão leva 1 massa de milho de brinde automática. O “disp.” mostra quanto ainda há no estoque.'
+            body: 'Toque no produto para adicionar:\n\n• Gás Cidade: R$ 120,00\n• Gás Retirada (balcão): R$ 115,00\n• Gás Interior: R$ 125,00\n• Água 20L (entrega): R$ 10,00\n• Água 20L Retirada (balcão): R$ 9,00\n\nÁgua com retirada no balcão não tem comissão e não vai ao entregador. Não misture retirada e entrega no mesmo pedido: faça dois pedidos.\n\nCada botijão leva 1 massa de milho de brinde automática. O “disp.” mostra quanto ainda há no estoque.'
           },
           {
             title: 'PDV • Resumo do pedido',
@@ -4144,7 +4144,7 @@
             let cost = Number(item.cost);
             if (!Number.isFinite(cost)) {
               const product = this.products.find(p => p.id === item.id);
-              cost = Number(item.price) === 9 ? 5.75 : Number(item.price) - Number(product && product.margin || 0);
+              cost = Number(item.price) === 9 && item.id !== 'agua-retirada' ? 5.75 : Number(item.price) - Number(product && product.margin || 0);
             }
             return total + Math.max(0, cost) * (Number(item.qty) || 0);
           }, 0);
